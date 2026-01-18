@@ -1,0 +1,32 @@
+stages:
+  start_services:
+    cmd: docker compose up -d && python scripts/mark_services.py
+    deps:
+      - scripts/mark_services.py
+    outs:
+      - artifacts/services_running.txt
+
+
+  unpack:
+    cmd: python src/unpack_to_raw.py --input_dir data/raw --bucket_name raw --output_file_name combined_raw.csv
+    deps:
+      - src/unpack_to_raw.py
+      - data/raw
+    outs:
+      - artifacts/unpack_done.txt
+
+  preprocess:
+    cmd: python src/preprocess_to_staging.py --bucket_raw raw --input_file combined_raw.csv --db_host localhost --db_user root --db_password root --db_name staging --max_rows 50000 --truncate_table
+    deps:
+      - src/preprocess_to_staging.py
+      - artifacts/unpack_done.txt
+    outs:
+      - artifacts/staging_done.txt
+
+  curated:
+    cmd: python src/process_to_curated.py --db_host localhost --db_user root --db_password root --db_name staging --mongo_uri mongodb://localhost:27017 --mongo_db curated --mongo_collection wikitext --max_rows 1000
+    deps:
+      - src/process_to_curated.py
+      - artifacts/staging_done.txt
+    outs:
+      - artifacts/curated_done.txt

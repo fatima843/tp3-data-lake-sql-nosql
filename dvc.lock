@@ -1,0 +1,68 @@
+schema: '2.0'
+stages:
+  start_services:
+    cmd: docker compose up -d && python scripts/mark_services.py
+    deps:
+    - path: scripts/mark_services.py
+      hash: md5
+      md5: 65890bca755885e615ece2ee0d2b8c10
+      size: 143
+    outs:
+    - path: artifacts/services_running.txt
+      hash: md5
+      md5: d4e81442e19577bd6471b052d19326a6
+      size: 18
+  unpack:
+    cmd: python src/unpack_to_raw.py --input_dir data/raw --bucket_name raw 
+      --output_file_name combined_raw.csv
+    deps:
+    - path: data/raw
+      hash: md5
+      md5: dcf4599a3b975acd4aef76f506f63a77.dir
+      size: 13559337
+      nfiles: 3
+    - path: src/unpack_to_raw.py
+      hash: md5
+      md5: c1a5a7623f002fddafde5ac3ab607225
+      size: 4632
+    outs:
+    - path: artifacts/unpack_done.txt
+      hash: md5
+      md5: 81bb3f1f217ad4eab24c4a99e0952930
+      size: 41
+  preprocess:
+    cmd: python src/preprocess_to_staging.py --bucket_raw raw --input_file 
+      combined_raw.csv --db_host localhost --db_user root --db_password root 
+      --db_name staging --max_rows 50000 --truncate_table
+    deps:
+    - path: artifacts/unpack_done.txt
+      hash: md5
+      md5: 81bb3f1f217ad4eab24c4a99e0952930
+      size: 41
+    - path: src/preprocess_to_staging.py
+      hash: md5
+      md5: 8b6a13d12cd1550f8676a633ab1dcfb0
+      size: 7749
+    outs:
+    - path: artifacts/staging_done.txt
+      hash: md5
+      md5: 10067c5dc39489d8d2b29dc4aa08a13c
+      size: 46
+  curated:
+    cmd: python src/process_to_curated.py --db_host localhost --db_user root 
+      --db_password root --db_name staging --mongo_uri mongodb://localhost:27017
+      --mongo_db curated --mongo_collection wikitext --max_rows 1000
+    deps:
+    - path: artifacts/staging_done.txt
+      hash: md5
+      md5: 10067c5dc39489d8d2b29dc4aa08a13c
+      size: 46
+    - path: src/process_to_curated.py
+      hash: md5
+      md5: 804bd467175c34f49a4ccf8e5429e008
+      size: 6201
+    outs:
+    - path: artifacts/curated_done.txt
+      hash: md5
+      md5: 2539e87d2a936fe2b5b42c41044df010
+      size: 60
